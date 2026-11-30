@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.22)
+project(lidar_visual_slam LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(OpenCV REQUIRED COMPONENTS core imgcodecs imgproc)
+add_executable(project_scan cpp/project_scan.cpp)
+target_link_libraries(project_scan PRIVATE ${OpenCV_LIBS})
+
+option(WITH_RTABMAP "Build the RTAB-Map replay" ON)
+if(WITH_RTABMAP)
+    find_package(RTABMap CONFIG REQUIRED)
+    add_executable(lidar_visual_slam cpp/replay.cpp)
+    target_link_libraries(lidar_visual_slam PRIVATE rtabmap::core ${OpenCV_LIBS})
+endif()
