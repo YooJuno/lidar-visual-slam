@@ -55,7 +55,8 @@ int paintProjection(const kitti::fs::path& sequence, unsigned frame,
         for (int x = 0; x < distances.cols; ++x) {
             const auto& sample = distances(y, x);
             if (!std::isfinite(sample[0])) continue;
-            image.at<cv::Vec3b>(y, x) = palette(0, rangeIndex(sample[1]));
+            const auto color = palette(0, rangeIndex(sample[1])) * 0.82 + cv::Vec3b(46, 46, 46);
+            cv::rectangle(image, {x, y}, {x + 1, y + 1}, color, cv::FILLED);
             ++visible;
         }
     }
