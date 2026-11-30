@@ -15,7 +15,7 @@ KITTI Odometry 02의 **5.07 km 실제 도로 주행**에서 스테레오 단독�
 
 - **Stereo odometry** · 좌우 영상과 `P0`·`P1`에서 매 프레임 카메라 움직임을 계산합니다. 자세, covariance, 타임스탬프를 한 번 저장해 두 모드에서 재사용합니다.
 - **Keyframes** · 원래 영상 순서에서 다섯 프레임마다 그래프 업데이트를 시도합니다. 융합 모드는 해당 키프레임의 Velodyne 스캔을 읽어 3점마다 1점씩 남깁니다. 위치가 유효한 프레임만 그래프에 전달합니다.
-- **Loop Closure** · RTAB-Map의 영상 단어 검색으로 재방문 후보를 찾습니다. 두 모드는 각각 `Reg/Strategy=0`(Visual)과 `Reg/Strategy=2`(Visual + ICP)를 사용합니다. 인접 edge는 공유 odometry에서 가져옵니다.
+- **Loop Closure** · Front End에서 영상 단어 검색으로 재방문 후보를 찾고 `Reg/Strategy=0`(Visual)과 `Reg/Strategy=2`(Visual + ICP) 중 하나로 상대 자세를 검증합니다. Back End는 공유 odometry에서 얻은 인접 edge와 검증된 재방문 edge를 같은 Pose Graph 설정으로 최적화합니다. RTAB-Map은 이 두 정합 방식을 같은 백엔드에서 비교할 수 있어 선택했습니다.
 - **Mapping** · 로컬 격자를 최적화된 키프레임 자세에 누적합니다. 두 모드 모두 해상도 0.50 m, 거리 2.50–28 m, 같은 지면·장애물 높이 조건을 사용합니다. PGM과 YAML을 내보냅니다.
 - **평가** · 두 모드에 공통으로 남은 그래프 프레임에서 KITTI 기준 궤적과 SE(3) 강체 정렬한 뒤 위치 APE를 계산합니다. 기준 자세 파일은 평가에서 읽습니다. [RTAB-Map 문서](https://introlab.github.io/rtabmap/api/latest/) · [KITTI Odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
 
