@@ -1,4 +1,5 @@
 #include "kitti.hpp"
+#include "lidar_ground.hpp"
 
 #include <opencv2/imgcodecs.hpp>
 #include <rtabmap/core/LaserScan.h>
@@ -71,7 +72,7 @@ void writePosition(std::ostream& csv, unsigned frame, double stamp, const rtabma
 enum class MappingMode { Stereo, LidarGrid, Fusion };
 
 rtabmap::ParametersMap mappingParameters(MappingMode mode) {
-    return {
+    rtabmap::ParametersMap parameters{
         {"Mem/GenerateIds", "false"},
         {"Mem/UseOdomFeatures", "false"},
         {"Mem/STMSize", "30"},
@@ -96,6 +97,8 @@ rtabmap::ParametersMap mappingParameters(MappingMode mode) {
         {"Grid/MaxObstacleHeight", "2.20"},
         {"Grid/RayTracing", "true"}
     };
+    if (mode != MappingMode::Stereo) configureLidarGround(parameters);
+    return parameters;
 }
 
 

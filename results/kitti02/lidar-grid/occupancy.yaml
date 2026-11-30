@@ -1,6 +1,6 @@
 image: occupancy.pgm
 resolution: 0.5
-origin: [-36.75, -615.214, 0.0]
+origin: [-36.75, -615.25, 0.0]
 negate: 0
 occupied_thresh: 0.5
 free_thresh: 0.196

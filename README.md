@@ -19,7 +19,7 @@ KITTI의 `Tr`로 Velodyne 점을 왼쪽 카메라 좌표로 옮기고, `P0`를 �
 - **Stereo odometry** · 좌우 영상과 `P0`·`P1`에서 매 프레임 카메라 움직임을 계산합니다. 자세, covariance, 타임스탬프를 한 번 저장해 두 모드에서 재사용합니다.
 - **Keyframes** · 원래 영상 순서에서 다섯 프레임마다 그래프 업데이트를 시도합니다. 융합 모드는 해당 키프레임의 Velodyne 스캔을 읽어 3점마다 1점씩 남깁니다. 위치가 유효한 프레임만 그래프에 전달합니다.
 - **Loop Closure** · Front End에서 영상 단어 검색으로 재방문 후보를 찾고 `Reg/Strategy=0`(Visual)과 `Reg/Strategy=2`(Visual + ICP) 중 하나로 상대 자세를 검증합니다. Back End는 공유 odometry에서 얻은 인접 edge와 검증된 재방문 edge를 같은 Pose Graph 설정으로 최적화합니다. RTAB-Map은 이 두 정합 방식을 같은 백엔드에서 비교할 수 있어 선택했습니다.
-- **Mapping** · 로컬 격자를 최적화된 키프레임 자세에 누적합니다. 두 모드 모두 해상도 0.50 m, 거리 2.50–28 m, 같은 지면·장애물 높이 조건을 사용합니다. PGM과 YAML을 내보냅니다.
+- **Mapping** · 최적화된 키프레임 자세에 0.50 m 로컬 격자를 누적하고 PGM과 YAML을 내보냅니다. 스테레오 지도는 바닥 높이 ±0.30 m로 지면을 분류합니다. LiDAR 지도는 지면 후보의 표면 법선과 이웃 점을 사용해 경사면도 지면으로 분류합니다.
 - **평가** · 두 모드에 공통으로 남은 그래프 프레임에서 KITTI 기준 궤적과 SE(3) 강체 정렬한 뒤 위치 APE를 계산합니다. 기준 자세 파일은 평가에서 읽습니다. [RTAB-Map 문서](https://introlab.github.io/rtabmap/api/latest/) · [KITTI Odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
 
 ## KITTI 02 결과
@@ -38,7 +38,13 @@ KITTI의 `Tr`로 Velodyne 점을 왼쪽 카메라 좌표로 옮기고, `P0`를 �
 
 ![KITTI 02 전체 주행의 0.50 m 점유 격자 비교](media/kitti02-occupancy.png)
 
-[같은 40프레임의 격자 비교](media/kitti02-grid-detail.png) · [Stereo PGM·YAML](results/kitti02/stereo/) · [LiDAR grid 대조군 PGM·YAML](results/kitti02/lidar-grid/) · [Stereo + LiDAR PGM·YAML](results/kitti02/fusion/)
+### LiDAR Ground Segmentation
+
+기존 ±0.30 m 높이 기준으로는 경사진 도로가 장애물로 누적됐습니다. 같은 **933개 스캔과 최적화 자세**에서 LiDAR 지면 후보 높이를 −1.50~1.20 m로 넓히고, 표면 법선의 각도(18°)와 군집으로 지면을 분류했습니다. 차체 위치가 occupied인 키프레임은 **434/933 → 0/933**으로 줄었고, 도로 가장자리의 장애물은 지도에 남았습니다. 이 지표는 주행 궤적과 격자의 일관성을 확인합니다. [RTAB-Map 지면 분류](https://github.com/introlab/rtabmap/blob/master/corelib/include/rtabmap/core/Parameters.h)
+
+![같은 LiDAR 지도 구간에서 지면 분류를 바꾸기 전과 후의 비교](media/kitti02-grid-detail.png)
+
+파란 선은 두 그림에 공통으로 표시한 차체 궤적입니다. [변경 전 PGM·YAML](results/kitti02/fusion-fixed-height/) · [변경 후 PGM·YAML](results/kitti02/fusion/) · [궤적 셀 비교](results/kitti02/grid_quality.json)
 
 ## 재현
 
@@ -66,6 +72,18 @@ python3 scripts/report.py data/kitti data/kitti/groundtruth.txt \
 
 `replay.sh odometry` 뒤에 `1800 40`을 붙이면 실제 주행의 40프레임으로 입력과 지도 출력을 빠르게 점검할 수 있습니다. `fetch_velodyne.py --frame N`은 지정한 스캔만 다운로드합니다.
 
+기존 RTAB-Map DB가 있다면 아래 명령으로 저장된 자세와 스캔에서 LiDAR 격자를 다시 만듭니다. `--fixed-height`를 붙이면 이전 높이 기준을 재현합니다.
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace \
+  lidar-visual-slam:jazzy build/ros/rebuild_lidar_grid \
+  runs/kitti02/fusion/map.db runs/kitti02/fusion-regenerated
+
+python3 scripts/grid_audit.py results/kitti02/fusion/robot_poses.txt \
+  results/kitti02/fusion-fixed-height results/kitti02/fusion runs/kitti02/grid-audit \
+  --crop 625 814 -416 -250
+```
+
 360° 스캔과 전방 투영 GIF는 OpenCV 개발 패키지와 FFmpeg가 있는 머신에서 생성합니다.
 
 ```bash
@@ -77,6 +95,7 @@ scripts/render_projection.sh build/projection/project_scan data/kitti 1800 90 ru
 | 경로 | 내용 |
 | --- | --- |
 | `cpp/replay.cpp` | 스테레오 odometry 저장, 동일 궤적 재생, RTAB-Map 처리, Loop Closure와 궤적 내보내기 |
+| `cpp/rebuild_lidar_grid.cpp` | 저장된 RTAB-Map 자세에서 LiDAR 지면 재분류와 격자 재생성 |
 | `cpp/project_scan.cpp` | 360° Range Image 생성과 KITTI 캘리브레이션을 적용한 전방 투영 |
 | `scripts/` | 공식 데이터 준비, Docker 재생, 영상 생성, 결과 비교 |
 | `results/kitti02/` | 평가 결과와 PGM·YAML·CSV |

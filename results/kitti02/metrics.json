@@ -31,11 +31,11 @@
       "ape_median_m": 4.63040079928345,
       "keyframes_with_scan": 933,
       "occupancy": {
-        "width": 1962,
-        "height": 1298,
+        "width": 1954,
+        "height": 1297,
         "resolution_m": 0.5,
-        "free": 163249,
-        "occupied": 286348
+        "free": 345168,
+        "occupied": 112217
       }
     },
     "Stereo + LiDAR grid": {
@@ -47,11 +47,11 @@
       "ape_median_m": 4.542832184449323,
       "keyframes_with_scan": 933,
       "occupancy": {
-        "width": 1963,
-        "height": 1298,
+        "width": 1954,
+        "height": 1297,
         "resolution_m": 0.5,
-        "free": 163113,
-        "occupied": 286259
+        "free": 345058,
+        "occupied": 112368
       }
     }
   },

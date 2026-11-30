@@ -1,0 +1,18 @@
+{
+  "fixed_height": {
+    "keyframes": 933,
+    "free_on_path": 499,
+    "occupied_on_path": 434,
+    "unknown_on_path": 0,
+    "free_cells": 163249,
+    "occupied_cells": 286348
+  },
+  "ground_normals": {
+    "keyframes": 933,
+    "free_on_path": 933,
+    "occupied_on_path": 0,
+    "unknown_on_path": 0,
+    "free_cells": 345168,
+    "occupied_cells": 112217
+  }
+}
