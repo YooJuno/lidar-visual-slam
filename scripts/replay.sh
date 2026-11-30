@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage:\n  %s odometry KITTI_SEQUENCE OUTPUT_DIR [FIRST COUNT]\n  %s stereo|fusion KITTI_SEQUENCE OUTPUT_DIR MOTION.txt\n' "$0" "$0" >&2
+  printf 'Usage:\n  %s odometry KITTI_SEQUENCE OUTPUT_DIR [FIRST COUNT]\n  %s stereo|lidar-grid|fusion KITTI_SEQUENCE OUTPUT_DIR MOTION.txt\n' "$0" "$0" >&2
   exit 2
 }
 
@@ -19,7 +19,7 @@ case "$mode" in
   odometry)
     [[ $# == 0 || $# == 2 ]] || usage
     ;;
-  stereo|fusion)
+  stereo|lidar-grid|fusion)
     [[ $# == 1 ]] || usage
     motion="$(realpath "$1")"
     mounts=(--mount "type=bind,src=$motion,dst=/motion.txt,readonly")

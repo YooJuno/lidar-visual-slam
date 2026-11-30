@@ -5,11 +5,14 @@ KITTI Odometry 02의 **5.07 km 실제 도로 주행**에서 스테레오 단독�
 | 구성 | 공통 입력 | Loop Closure 검증 | 2D Occupancy Grid |
 | --- | --- | --- | --- |
 | Stereo | 스테레오 영상, 공유 odometry | 영상 특징 기반 자세 정합 | 스테레오 depth |
+| Stereo + LiDAR grid | 스테레오 영상, 공유 odometry, Velodyne | 영상 특징 기반 자세 정합 | 실제 LiDAR 점군 |
 | Stereo + LiDAR | 스테레오 영상, 공유 odometry, Velodyne | 영상으로 초기 상대 자세 계산 후 LiDAR ICP | 실제 LiDAR 점군 |
 
-![KITTI 02 왼쪽 영상에 실제 Velodyne 점을 투영한 영상](media/kitti02-projection.gif)
+![동일 프레임의 360도 Velodyne range image와 전방 카메라 투영](media/kitti02-panorama.gif)
 
-가까운 점은 붉은색, 먼 점은 푸른색입니다. KITTI의 `Tr`은 Velodyne 좌표를 왼쪽 카메라 좌표로 옮기고, `P0`는 그 점을 왼쪽 영상에 투영합니다. 같은 픽셀에 투영된 점 중 가장 가까운 점을 그립니다. [정지 화면](media/kitti02-projection.png) · [프레임별 투영 수](results/kitti02/projection.csv)
+위는 360° **Range Image**입니다. 방위각을 가로축, 고도각을 세로축으로 펴고 각 칸에 가장 가까운 LiDAR 거리를 넣습니다. 전방은 가운데, 후방은 양끝에 이어집니다. 아래는 동일 스캔을 전방 영상에 투영한 결과입니다. 두 화면의 색은 LiDAR 거리 1–80 m+를 나타냅니다.
+
+KITTI의 `Tr`로 Velodyne 점을 왼쪽 카메라 좌표로 옮기고, `P0`를 곱한 결과를 깊이로 나눠 픽셀을 구합니다. 양의 깊이와 카메라 시야를 확인하고 픽셀마다 카메라에 가장 가까운 점을 남깁니다. [전방 투영 정지 화면](media/kitti02-projection.png) · [프레임별 투영 수](results/kitti02/projection.csv)
 
 ## Front End and Back End
 
@@ -24,15 +27,18 @@ KITTI Odometry 02의 **5.07 km 실제 도로 주행**에서 스테레오 단독�
 | 실행 | Stereo odometry | 그래프 자세 | Loop Edges | 위치 APE RMSE |
 | --- | ---: | ---: | ---: | ---: |
 | Stereo | 4,661/4,661 | 933 | 48 | 7.52 m |
+| Stereo + LiDAR grid | 4,661/4,661 | 933 | 49 | 7.51 m |
 | Stereo + LiDAR | 4,661/4,661 | 933 | 48 | 7.65 m |
 
-공통 그래프 자세 933개에서 공유 stereo odometry의 위치 APE RMSE는 13.22 m였습니다. 기준 궤적과는 스케일을 고정해 3D 강체 정렬했습니다. 두 모드는 48개 edge 중 47개의 재방문 쌍을 공유했습니다. [평가 수치](results/kitti02/metrics.json) · [실제 재방문 영상 쌍](media/kitti02-revisit.jpg)
+공통 그래프 자세 933개에서 공유 stereo odometry의 위치 APE RMSE는 13.22 m였습니다. 기준 궤적과는 스케일을 고정해 3D 강체 정렬했습니다. LiDAR를 격자에만 적용한 대조군과 ICP 융합군의 위치 APE RMSE는 각각 7.51 m, 7.65 m였습니다. 세 실행의 odometry는 동일했고, Loop Closure가 채택한 프레임 쌍에는 차이가 있었습니다. [평가 수치](results/kitti02/metrics.json)
+
+스테레오 단독과 ICP 융합이 공통으로 연결한 47쌍을 KITTI의 상대 자세와 대조했습니다. 상대 이동 오차 중앙값은 두 실행에서 각각 2.206 m, 2.208 m였습니다. 아래 예시의 frame 935와 4205 사이에서 ICP는 0.31 m의 이동을 추정했고, KITTI 기준 이동은 4.11 m였습니다. `Icp/MaxTranslation`의 실행 기본값은 0.20 m로, 대응점 검색 거리 2.00 m와 별개로 초기 자세에서 허용할 ICP 이동 보정량을 제한합니다. [재방문 쌍별 오차](results/kitti02/paired_loop_errors.csv) · [실제 재방문 영상 쌍](media/kitti02-revisit.jpg)
 
 ![KITTI 02 스테레오 단독과 Velodyne 융합의 궤적 비교](media/kitti02-trajectory.png)
 
 ![KITTI 02 전체 주행의 0.50 m 점유 격자 비교](media/kitti02-occupancy.png)
 
-[같은 40프레임의 격자 비교](media/kitti02-grid-detail.png) · [Stereo PGM·YAML](results/kitti02/stereo/) · [Stereo + LiDAR PGM·YAML](results/kitti02/fusion/)
+[같은 40프레임의 격자 비교](media/kitti02-grid-detail.png) · [Stereo PGM·YAML](results/kitti02/stereo/) · [LiDAR grid 대조군 PGM·YAML](results/kitti02/lidar-grid/) · [Stereo + LiDAR PGM·YAML](results/kitti02/fusion/)
 
 ## 재현
 
@@ -50,27 +56,28 @@ python3 scripts/fetch_velodyne.py 02 data/kitti/velodyne
 
 scripts/replay.sh odometry data/kitti runs/kitti02/frontend
 scripts/replay.sh stereo data/kitti runs/kitti02/stereo runs/kitti02/frontend/motion.txt
+scripts/replay.sh lidar-grid data/kitti runs/kitti02/lidar-grid runs/kitti02/frontend/motion.txt
 scripts/replay.sh fusion data/kitti runs/kitti02/fusion runs/kitti02/frontend/motion.txt
 
 python3 -m pip install -r requirements.txt
 python3 scripts/report.py data/kitti data/kitti/groundtruth.txt \
-  runs/kitti02/stereo runs/kitti02/fusion runs/kitti02/report
+  runs/kitti02/stereo runs/kitti02/fusion runs/kitti02/report --lidar-grid runs/kitti02/lidar-grid
 ```
 
 `replay.sh odometry` 뒤에 `1800 40`을 붙이면 실제 주행의 40프레임으로 입력과 지도 출력을 빠르게 점검할 수 있습니다. `fetch_velodyne.py --frame N`은 지정한 스캔만 다운로드합니다.
 
-투영 GIF는 OpenCV 개발 패키지와 FFmpeg가 있는 머신에서 생성합니다.
+360° 스캔과 전방 투영 GIF는 OpenCV 개발 패키지와 FFmpeg가 있는 머신에서 생성합니다.
 
 ```bash
 cmake -S . -B build/projection -DWITH_RTABMAP=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build/projection -j2
-scripts/render_projection.sh build/projection/project_scan data/kitti 1800 90 runs/kitti02/projection
+scripts/render_projection.sh build/projection/project_scan data/kitti 1800 90 runs/kitti02/projection panorama
 ```
 
 | 경로 | 내용 |
 | --- | --- |
 | `cpp/replay.cpp` | 스테레오 odometry 저장, 동일 궤적 재생, RTAB-Map 처리, Loop Closure와 궤적 내보내기 |
-| `cpp/project_scan.cpp` | KITTI 캘리브레이션을 적용한 Velodyne 투영 |
+| `cpp/project_scan.cpp` | 360° Range Image 생성과 KITTI 캘리브레이션을 적용한 전방 투영 |
 | `scripts/` | 공식 데이터 준비, Docker 재생, 영상 생성, 결과 비교 |
 | `results/kitti02/` | 평가 결과와 PGM·YAML·CSV |
 

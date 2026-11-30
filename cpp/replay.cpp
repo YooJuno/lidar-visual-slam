@@ -68,7 +68,9 @@ void writePosition(std::ostream& csv, unsigned frame, double stamp, const rtabma
     csv << frame << ',' << stamp << ',' << pose.x() << ',' << pose.y() << ',' << pose.z() << '\n';
 }
 
-rtabmap::ParametersMap mappingParameters(bool fuse) {
+enum class MappingMode { Stereo, LidarGrid, Fusion };
+
+rtabmap::ParametersMap mappingParameters(MappingMode mode) {
     return {
         {"Mem/GenerateIds", "false"},
         {"Mem/UseOdomFeatures", "false"},
@@ -78,12 +80,12 @@ rtabmap::ParametersMap mappingParameters(bool fuse) {
         {"RGBD/ProximityBySpace", "false"},
         {"RGBD/NeighborLinkRefining", "false"},
         {"RGBD/CreateOccupancyGrid", "true"},
-        {"Reg/Strategy", fuse ? "2" : "0"},
+        {"Reg/Strategy", mode == MappingMode::Fusion ? "2" : "0"},
         {"Icp/VoxelSize", "0.40"},
         {"Icp/MaxCorrespondenceDistance", "2.00"},
         {"Icp/CorrespondenceRatio", "0.20"},
         {"Icp/Iterations", "40"},
-        {"Grid/Sensor", fuse ? "0" : "1"},
+        {"Grid/Sensor", mode == MappingMode::Stereo ? "1" : "0"},
         {"Grid/CellSize", "0.50"},
         {"Grid/RangeMin", "2.50"},
         {"Grid/RangeMax", "28"},
@@ -222,7 +224,7 @@ std::vector<Motion> readOdometry(const kitti::fs::path& path) {
     return result;
 }
 
-void mapRecording(const kitti::fs::path& sequence, const kitti::fs::path& output, bool fuse,
+void mapRecording(const kitti::fs::path& sequence, const kitti::fs::path& output, MappingMode mode,
                   const kitti::fs::path& motionFile) {
     const auto motion = readOdometry(motionFile);
     const unsigned first = motion.front().frame;
@@ -232,7 +234,7 @@ void mapRecording(const kitti::fs::path& sequence, const kitti::fs::path& output
     auto raw = csvFile(output / "odometry.csv", "frame,timestamp_s,x_m,y_m,z_m");
     auto status = csvFile(output / "tracking.csv", "frame,timestamp_s,tracked,accepted_node,scan_points,loop_frame");
     rtabmap::Rtabmap slam;
-    slam.init(mappingParameters(fuse), (output / "map.db").string());
+    slam.init(mappingParameters(mode), (output / "map.db").string());
     int tracked = 0;
     const auto begin = std::chrono::steady_clock::now();
     for (const auto& entry : motion) {
@@ -246,7 +248,7 @@ void mapRecording(const kitti::fs::path& sequence, const kitti::fs::path& output
             writePosition(raw, frame, stamp, entry.pose * recording.baseFromOptical);
             if ((frame - first) % keyframeStep == 0) {
                 auto data = recording.images(frame);
-                if (fuse) {
+                if (mode != MappingMode::Stereo) {
                     const auto scan = recording.scan(frame);
                     scanPoints = scan.size();
                     data.setLaserScan(scan);
@@ -305,7 +307,7 @@ int main(int argc, char* argv[]) {
     if (argc < 4) {
         std::cerr << "Usage:\n"
                   << "  lidar_visual_slam odometry KITTI_SEQUENCE OUTPUT [FIRST COUNT]\n"
-                  << "  lidar_visual_slam stereo|fusion KITTI_SEQUENCE OUTPUT MOTION.txt\n";
+                  << "  lidar_visual_slam stereo|lidar-grid|fusion KITTI_SEQUENCE OUTPUT MOTION.txt\n";
         return 2;
     }
     try {
@@ -316,8 +318,12 @@ int main(int argc, char* argv[]) {
         if (mode == "odometry" && (argc == 4 || argc == 6)) {
             calculateOdometry(argv[2], argv[3], argc == 6 ? frameArgument(argv[4]) : 0,
                               argc == 6 ? frameArgument(argv[5]) : 0);
-        } else if ((mode == "stereo" || mode == "fusion") && argc == 5) {
-            mapRecording(argv[2], argv[3], mode == "fusion", argv[4]);
+        } else if (mode == "stereo" && argc == 5) {
+            mapRecording(argv[2], argv[3], MappingMode::Stereo, argv[4]);
+        } else if (mode == "lidar-grid" && argc == 5) {
+            mapRecording(argv[2], argv[3], MappingMode::LidarGrid, argv[4]);
+        } else if (mode == "fusion" && argc == 5) {
+            mapRecording(argv[2], argv[3], MappingMode::Fusion, argv[4]);
         } else {
             throw std::runtime_error("Invalid mode or number of arguments");
         }

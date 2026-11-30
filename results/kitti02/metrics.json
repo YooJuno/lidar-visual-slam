@@ -37,13 +37,45 @@
         "free": 163249,
         "occupied": 286348
       }
+    },
+    "Stereo + LiDAR grid": {
+      "frames": 4661,
+      "tracked": 4661,
+      "graph_poses": 933,
+      "loop_edges": 49,
+      "ape_rmse_m": 7.511766447966666,
+      "ape_median_m": 4.542832184449323,
+      "keyframes_with_scan": 933,
+      "occupancy": {
+        "width": 1963,
+        "height": 1298,
+        "resolution_m": 0.5,
+        "free": 163113,
+        "occupied": 286259
+      }
     }
+  },
+  "paired_loop_accuracy": {
+    "pair_count": 47,
+    "Stereo": {
+      "median_translation_error_m": 2.2058564851326365,
+      "median_rotation_error_deg": 0.16536565452914606
+    },
+    "Stereo + LiDAR": {
+      "median_translation_error_m": 2.207755504793093,
+      "median_rotation_error_deg": 0.16406513458151498
+    },
+    "pairs_with_lower_fusion_translation_error": 23
   },
   "fusion_loop_example": {
     "earlier_frame": "935",
     "revisit_frame": "4205",
     "earlier_s": "96.948500000",
     "revisit_s": "436.091100000",
-    "translation_m": "0.312112361"
+    "translation_m": "0.312112361",
+    "reference_translation_m": 4.105400732023147,
+    "estimated_translation_m": 0.31211236119270325,
+    "translation_error_m": 4.0819838027356194,
+    "rotation_error_deg": 0.09865842603033625
   }
 }
