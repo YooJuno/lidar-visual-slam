@@ -50,12 +50,14 @@ def read_grid(run):
     return raster, (origin[0], origin[0] + w * step, origin[1], origin[1] + h * step), step
 
 
-def draw_trajectory(path, truth, traces):
+def draw_trajectory(path, truth, raw, traces):
     fig, ax = plt.subplots(figsize=(8.3, 5.5), layout="constrained")
     ax.plot(truth[:, 2], truth[:, 0], color="#465566", linestyle="--", label="KITTI reference", lw=1.2)
-    for label, color, trace in zip(MODES, COLORS, traces, strict=True):
+    ax.plot(raw[:, 2], raw[:, 0], color="#a0a9b6", linestyle=":", label="Shared odometry", lw=1.2)
+    for label, color, style, trace in zip(MODES, COLORS, ("-", (0, (5, 2))), traces, strict=True):
         trajectory, rmse = trace
-        ax.plot(trajectory[:, 2], trajectory[:, 0], color=color, lw=1.5, label=f"{label} · {rmse:.2f} m")
+        ax.plot(trajectory[:, 2], trajectory[:, 0], color=color, linestyle=style, lw=1.5,
+                label=f"{label} · {rmse:.2f} m")
     ax.set(xlabel="KITTI forward (m)", ylabel="KITTI right (m)", title="Estimated camera trajectory")
     ax.set_aspect("equal")
     ax.grid(alpha=0.16)
@@ -108,16 +110,20 @@ def analyze(sequence, reference, stereo, fusion, output):
     if len(common) < 3 or common[-1] >= len(ground_truth):
         raise ValueError("Need at least three common graph frames with KITTI reference poses")
     truth = ground_truth[common]
+    raw = align(np.asarray([odometry[0][frame] for frame in common]), truth)
+    raw_rmse = float(np.sqrt(np.mean(np.sum((raw - truth) ** 2, axis=1))))
     grids = [read_grid(run) for run in runs]
     traces = []
     modes = {}
     longest_loop = None
+    loop_pairs = []
     for label, run, poses, (raster, _, step) in zip(MODES, runs, maps, grids, strict=True):
         estimated = align(np.asarray([poses[frame] for frame in common]), truth)
         errors = np.linalg.norm(estimated - truth, axis=1)
         rmse = float(np.sqrt(np.mean(errors ** 2)))
         traces.append((estimated, rmse))
         loops = read_csv(run / "loops.csv")
+        loop_pairs.append({(row["earlier_frame"], row["revisit_frame"]) for row in loops})
         status = read_csv(run / "tracking.csv")
         modes[label] = {
             "frames": len(status), "tracked": sum(row["tracked"] == "1" for row in status), "graph_poses": len(poses),
@@ -131,10 +137,12 @@ def analyze(sequence, reference, stereo, fusion, output):
             longest_loop = max(loops, key=lambda pair: float(pair["revisit_s"]) - float(pair["earlier_s"]))
     stats = {
         "common_graph_poses": len(common), "first_common_frame": common[0], "last_common_frame": common[-1],
-        "max_stereo_odometry_delta_m": float(same_odometry), "modes": modes, "fusion_loop_example": longest_loop
+        "max_stereo_odometry_delta_m": float(same_odometry), "raw_ape_rmse_m": raw_rmse,
+        "shared_loop_pairs": len(loop_pairs[0] & loop_pairs[1]), "modes": modes,
+        "fusion_loop_example": longest_loop
     }
     (output / "metrics.json").write_text(json.dumps(stats, indent=2) + "\n")
-    draw_trajectory(output / "trajectory.png", truth, traces)
+    draw_trajectory(output / "trajectory.png", truth, raw, traces)
     draw_grids(output / "occupancy.png", grids)
     if longest_loop:
         draw_revisit(output / "revisit.jpg", sequence, longest_loop)

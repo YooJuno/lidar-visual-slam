@@ -19,6 +19,21 @@ KITTI Odometry 02의 **5.07 km 실제 도로 주행**에서 스테레오 단독�
 - **Mapping** · 로컬 격자를 최적화된 키프레임 자세에 누적합니다. 두 모드 모두 해상도 0.50 m, 거리 2.50–28 m, 같은 지면·장애물 높이 조건을 사용합니다. PGM과 YAML을 내보냅니다.
 - **평가** · 두 모드에 공통으로 남은 그래프 프레임에서 KITTI 기준 궤적과 SE(3) 강체 정렬한 뒤 위치 APE를 계산합니다. 기준 자세 파일은 평가에서 읽습니다. [RTAB-Map 문서](https://introlab.github.io/rtabmap/api/latest/) · [KITTI Odometry](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
 
+## KITTI 02 결과
+
+| 실행 | Stereo odometry | 그래프 자세 | Loop Edges | 위치 APE RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| Stereo | 4,661/4,661 | 933 | 48 | 7.52 m |
+| Stereo + LiDAR | 4,661/4,661 | 933 | 48 | 7.65 m |
+
+공통 그래프 자세 933개에서 공유 stereo odometry의 위치 APE RMSE는 13.22 m였습니다. 기준 궤적과는 스케일을 고정해 3D 강체 정렬했습니다. 두 모드는 48개 edge 중 47개의 재방문 쌍을 공유했습니다. [평가 수치](results/kitti02/metrics.json) · [실제 재방문 영상 쌍](media/kitti02-revisit.jpg)
+
+![KITTI 02 스테레오 단독과 Velodyne 융합의 궤적 비교](media/kitti02-trajectory.png)
+
+![KITTI 02 전체 주행의 0.50 m 점유 격자 비교](media/kitti02-occupancy.png)
+
+[같은 40프레임의 격자 비교](media/kitti02-grid-detail.png) · [Stereo PGM·YAML](results/kitti02/stereo/) · [Stereo + LiDAR PGM·YAML](results/kitti02/fusion/)
+
 ## 재현
 
 Docker와 Python 3를 사용합니다. 검증 환경은 Ubuntu 24.04, ROS 2 Jazzy의 RTAB-Map 0.23.14입니다. KITTI의 grayscale stereo, calibration, reference poses 아카이브를 준비합니다. Velodyne 스크립트는 공식 ZIP에서 선택한 시퀀스만 가져옵니다. 02의 스캔 범위는 약 9.37 GB이며, 추출 중에는 캐시와 스캔 파일을 함께 보관합니다. [KITTI 다운로드](https://www.cvlibs.net/datasets/kitti/eval_odometry.php)
@@ -43,6 +58,14 @@ python3 scripts/report.py data/kitti data/kitti/groundtruth.txt \
 ```
 
 `replay.sh odometry` 뒤에 `1800 40`을 붙이면 실제 주행의 40프레임으로 입력과 지도 출력을 빠르게 점검할 수 있습니다. `fetch_velodyne.py --frame N`은 지정한 스캔만 다운로드합니다.
+
+투영 GIF는 OpenCV 개발 패키지와 FFmpeg가 있는 머신에서 생성합니다.
+
+```bash
+cmake -S . -B build/projection -DWITH_RTABMAP=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/projection -j2
+scripts/render_projection.sh build/projection/project_scan data/kitti 1800 90 runs/kitti02/projection
+```
 
 | 경로 | 내용 |
 | --- | --- |

@@ -1,0 +1,49 @@
+{
+  "common_graph_poses": 933,
+  "first_common_frame": 0,
+  "last_common_frame": 4660,
+  "max_stereo_odometry_delta_m": 0.0,
+  "raw_ape_rmse_m": 13.221437318657138,
+  "shared_loop_pairs": 47,
+  "modes": {
+    "Stereo": {
+      "frames": 4661,
+      "tracked": 4661,
+      "graph_poses": 933,
+      "loop_edges": 48,
+      "ape_rmse_m": 7.516064941857138,
+      "ape_median_m": 4.5517849330011115,
+      "keyframes_with_scan": 0,
+      "occupancy": {
+        "width": 1935,
+        "height": 1252,
+        "resolution_m": 0.5,
+        "free": 148276,
+        "occupied": 109011
+      }
+    },
+    "Stereo + LiDAR": {
+      "frames": 4661,
+      "tracked": 4661,
+      "graph_poses": 933,
+      "loop_edges": 48,
+      "ape_rmse_m": 7.653097830620522,
+      "ape_median_m": 4.63040079928345,
+      "keyframes_with_scan": 933,
+      "occupancy": {
+        "width": 1962,
+        "height": 1298,
+        "resolution_m": 0.5,
+        "free": 163249,
+        "occupied": 286348
+      }
+    }
+  },
+  "fusion_loop_example": {
+    "earlier_frame": "935",
+    "revisit_frame": "4205",
+    "earlier_s": "96.948500000",
+    "revisit_s": "436.091100000",
+    "translation_m": "0.312112361"
+  }
+}
